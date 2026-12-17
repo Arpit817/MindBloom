@@ -81,3 +81,26 @@ export async function deleteS3Object(key) {
 
   return client.send(command);
 }
+
+/**
+ * Downloads an S3 object and returns it as a base64 string + MIME type
+ * for server-side multimodal AI analysis.
+ *
+ * @param {string} key - S3 object key
+ * @returns {Promise<{ base64: string, contentType: string }>}
+ */
+export async function getS3ObjectBase64(key) {
+  const client = getS3Client();
+  const command = new GetObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+  });
+
+  const response = await client.send(command);
+  const bytes = await response.Body.transformToByteArray();
+
+  return {
+    base64: Buffer.from(bytes).toString("base64"),
+    contentType: response.ContentType || "image/jpeg",
+  };
+}

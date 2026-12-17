@@ -28,6 +28,89 @@ export default function FlashcardsSection({ noteId, questions = [], onQuestionsC
   const [practiceIndex, setPracticeIndex] = useState(null);
   const [showAnswer, setShowAnswer] = useState(false);
   const [error, setError] = useState("");
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [savingAi, setSavingAi] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState([]);
+
+  const handleGenerateAi = async () => {
+    const remaining = Math.max(0, 10 - questions.length);
+    if (remaining <= 0) {
+      setError("Maximum of 10 flashcards reached for this note.");
+      return;
+    }
+
+    setGeneratingAi(true);
+    setError("");
+    setAiSuggestions([]);
+
+    try {
+      const res = await fetch("/api/ai/generate-cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          noteId,
+          count: Math.min(4, remaining),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to generate flashcards.");
+      }
+
+      setAiSuggestions(
+        (data.cards || []).map((card, idx) => ({
+          tempId: `${Date.now()}-${idx}`,
+          selected: true,
+          questionText: card.questionText,
+          answerText: card.answerText,
+        }))
+      );
+    } catch (err) {
+      setError(err.message || "Could not generate flashcards.");
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleSaveAiSuggestions = async () => {
+    const chosen = aiSuggestions.filter(
+      (item) => item.selected && item.questionText.trim() && item.answerText.trim()
+    );
+    if (chosen.length === 0) {
+      setError("Select at least one valid flashcard to save.");
+      return;
+    }
+
+    setSavingAi(true);
+    setError("");
+
+    try {
+      const savedQuestions = [];
+      for (const item of chosen) {
+        const res = await fetch(`/api/notes/${noteId}/questions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            questionText: item.questionText.trim(),
+            answerText: item.answerText.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.message || "Failed to save generated flashcard.");
+        }
+        savedQuestions.push(data.question);
+      }
+
+      onQuestionsChange([...questions, ...savedQuestions]);
+      setAiSuggestions([]);
+    } catch (err) {
+      setError(err.message || "Could not save generated flashcards.");
+    } finally {
+      setSavingAi(false);
+    }
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -151,17 +234,38 @@ export default function FlashcardsSection({ noteId, questions = [], onQuestionsC
           )}
 
           {questions.length < 10 && !isAdding && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsAdding(true);
-                setError("");
-              }}
-              className="btn btn-primary btn-sm text-xs py-1.5 px-3"
-            >
-              <Plus size={13} />
-              <span>Add Flashcard</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleGenerateAi}
+                disabled={generatingAi || savingAi}
+                className="btn btn-secondary btn-sm text-xs py-1.5 px-3 border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              >
+                {generatingAi ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Generating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={13} />
+                    <span>AI Generate</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdding(true);
+                  setError("");
+                }}
+                className="btn btn-primary btn-sm text-xs py-1.5 px-3"
+              >
+                <Plus size={13} />
+                <span>Add Flashcard</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -172,6 +276,120 @@ export default function FlashcardsSection({ noteId, questions = [], onQuestionsC
           <button onClick={() => setError("")}>
             <X size={14} />
           </button>
+        </div>
+      )}
+
+      {/* AI Generated Flashcards Preview & Edit Panel */}
+      {aiSuggestions.length > 0 && (
+        <div className="p-4 rounded-xl bg-purple-50/60 border border-purple-200 flex flex-col gap-3 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Sparkles size={14} className="text-purple-600" />
+              <h4 className="text-xs font-bold text-purple-900 uppercase tracking-wider">
+                AI Suggested Flashcards ({aiSuggestions.filter((s) => s.selected).length} selected)
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAiSuggestions([])}
+              disabled={savingAi}
+              className="text-xs text-slate-500 hover:text-slate-700 font-medium"
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {aiSuggestions.map((item, idx) => (
+              <div
+                key={item.tempId}
+                className={`p-3 rounded-xl border bg-white transition-all ${
+                  item.selected ? "border-purple-300" : "border-slate-200 opacity-60"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={item.selected}
+                    onChange={(e) =>
+                      setAiSuggestions((prev) =>
+                        prev.map((s) =>
+                          s.tempId === item.tempId
+                            ? { ...s, selected: e.target.checked }
+                            : s
+                        )
+                      )
+                    }
+                    className="mt-1.5 accent-purple-600 cursor-pointer"
+                    aria-label={`Select AI flashcard ${idx + 1}`}
+                  />
+                  <div className="flex-1 flex flex-col gap-2">
+                    <input
+                      type="text"
+                      value={item.questionText}
+                      onChange={(e) =>
+                        setAiSuggestions((prev) =>
+                          prev.map((s) =>
+                            s.tempId === item.tempId
+                              ? { ...s, questionText: e.target.value }
+                              : s
+                          )
+                        )
+                      }
+                      className="input-base text-xs font-semibold"
+                      placeholder="Question"
+                    />
+                    <textarea
+                      value={item.answerText}
+                      onChange={(e) =>
+                        setAiSuggestions((prev) =>
+                          prev.map((s) =>
+                            s.tempId === item.tempId
+                              ? { ...s, answerText: e.target.value }
+                              : s
+                          )
+                        )
+                      }
+                      rows={2}
+                      className="input-base text-xs resize-y"
+                      placeholder="Answer"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setAiSuggestions([])}
+              disabled={savingAi}
+              className="btn btn-secondary btn-sm text-xs py-1.5"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAiSuggestions}
+              disabled={savingAi || aiSuggestions.filter((s) => s.selected).length === 0}
+              className="btn btn-primary btn-sm text-xs py-1.5"
+            >
+              {savingAi ? (
+                <>
+                  <Loader2 size={13} className="animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Check size={13} />
+                  <span>
+                    Save Selected ({aiSuggestions.filter((s) => s.selected).length})
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
