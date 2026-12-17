@@ -35,6 +35,12 @@ export default function ReviewClient() {
 
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
+  // AI Answer Evaluator state
+  const [userAnswer, setUserAnswer] = useState("");
+  const [evaluatingAi, setEvaluatingAi] = useState(false);
+  const [aiEvaluation, setAiEvaluation] = useState(null);
+  const [aiError, setAiError] = useState("");
+
   // Fetch review items
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +105,9 @@ export default function ReviewClient() {
           setCurrentIndex((i) => i + 1);
           setIsFlipped(false);
           setQuestionIndex(0);
+          setUserAnswer("");
+          setAiEvaluation(null);
+          setAiError("");
         } else {
           setSessionCompleted(true);
           // Refresh today's stats
@@ -121,6 +130,9 @@ export default function ReviewClient() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (sessionCompleted || loading || !currentNote) return;
+
+      const tagName = e.target?.tagName;
+      if (tagName === "TEXTAREA" || tagName === "INPUT") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -149,7 +161,49 @@ export default function ReviewClient() {
     setQuestionIndex(0);
     setSessionCompleted(false);
     setSessionResults([]);
+    setUserAnswer("");
+    setAiEvaluation(null);
+    setAiError("");
     setReloadTrigger((t) => t + 1);
+  };
+
+  const handleEvaluateAnswer = async (e) => {
+    e.preventDefault();
+    if (!currentNote || !userAnswer.trim() || evaluatingAi) return;
+
+    const questionText = currentQuestion
+      ? currentQuestion.questionText
+      : currentNote.title;
+    const expectedAnswer = currentQuestion
+      ? currentQuestion.answerText
+      : currentNote.content || currentNote.title;
+
+    setEvaluatingAi(true);
+    setAiError("");
+
+    try {
+      const res = await fetch("/api/ai/evaluate-answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          questionText,
+          expectedAnswer,
+          userAnswer: userAnswer.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to evaluate answer.");
+      }
+
+      setAiEvaluation(data.evaluation);
+      setIsFlipped(true);
+    } catch (err) {
+      setAiError(err.message || "Could not evaluate answer.");
+    } finally {
+      setEvaluatingAi(false);
+    }
   };
 
   const subjectColor = currentNote?.subject?.color || "#0e87e8";
@@ -185,6 +239,9 @@ export default function ReviewClient() {
               setCurrentIndex(0);
               setIsFlipped(false);
               setSessionCompleted(false);
+              setUserAnswer("");
+              setAiEvaluation(null);
+              setAiError("");
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               mode === "due"
@@ -451,6 +508,94 @@ export default function ReviewClient() {
             </div>
           </div>
 
+          {/* Optional AI Active Recall Checker */}
+          {(currentQuestion || currentNote?.content) && (
+            <div className="card p-4 sm:p-5 bg-white border border-slate-200/80">
+              <form onSubmit={handleEvaluateAnswer} className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ai-recall-input"
+                    className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5"
+                  >
+                    <Sparkles size={13} className="text-purple-600" />
+                    <span>Test Your Recall with AI (Optional)</span>
+                  </label>
+                  {aiEvaluation && (
+                    <span
+                      className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
+                        aiEvaluation.score >= 75
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : aiEvaluation.score >= 40
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-rose-50 text-rose-700 border-rose-200"
+                      }`}
+                    >
+                      {aiEvaluation.score}% Match
+                    </span>
+                  )}
+                </div>
+
+                <textarea
+                  id="ai-recall-input"
+                  rows={2}
+                  value={userAnswer}
+                  onChange={(e) => setUserAnswer(e.target.value)}
+                  placeholder="Type your answer from memory before flipping, and let AI grade your understanding..."
+                  disabled={evaluatingAi}
+                  className="input-base text-sm resize-y"
+                />
+
+                {aiError && (
+                  <p className="text-xs font-medium text-rose-600">{aiError}</p>
+                )}
+
+                {aiEvaluation && (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-2 animate-fade-in">
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                      <span className="font-bold text-slate-900">AI Feedback: </span>
+                      {aiEvaluation.feedback}
+                    </p>
+                    {aiEvaluation.missingConcepts?.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-slate-500 uppercase">
+                          Missing:
+                        </span>
+                        {aiEvaluation.missingConcepts.map((concept, i) => (
+                          <span
+                            key={i}
+                            className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200"
+                          >
+                            {concept}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="submit"
+                    disabled={evaluatingAi || !userAnswer.trim()}
+                    className="btn btn-secondary btn-sm text-xs py-1.5 px-3 border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-50"
+                  >
+                    {evaluatingAi ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" />
+                        <span>Evaluating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={13} />
+                        <span>Check with AI</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
           {/* Rating Response Buttons */}
           <div className="flex flex-col sm:flex-row items-center gap-3">
             {/* Button 1: Forgot / Again */}
@@ -458,11 +603,20 @@ export default function ReviewClient() {
               type="button"
               disabled={submitting}
               onClick={() => handleRate("forgot")}
-              className="flex-1 w-full p-4 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 text-rose-700 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50"
+              className={`flex-1 w-full p-4 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 text-rose-700 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50 ${
+                aiEvaluation?.suggestedRating === "forgot"
+                  ? "ring-2 ring-rose-500 ring-offset-2"
+                  : ""
+              }`}
             >
               <span className="text-sm font-bold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-rose-500" />
                 Forgot (Again)
+                {aiEvaluation?.suggestedRating === "forgot" && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">
+                    AI Pick
+                  </span>
+                )}
               </span>
               <span className="text-[11px] text-rose-500 font-normal">
                 Reset to Stage 0 · Review tomorrow [1]
@@ -474,11 +628,20 @@ export default function ReviewClient() {
               type="button"
               disabled={submitting}
               onClick={() => handleRate("partial")}
-              className="flex-1 w-full p-4 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100/70 text-amber-800 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50"
+              className={`flex-1 w-full p-4 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100/70 text-amber-800 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50 ${
+                aiEvaluation?.suggestedRating === "partial"
+                  ? "ring-2 ring-amber-500 ring-offset-2"
+                  : ""
+              }`}
             >
               <span className="text-sm font-bold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 Hard (Partial)
+                {aiEvaluation?.suggestedRating === "partial" && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-600 text-white font-bold">
+                    AI Pick
+                  </span>
+                )}
               </span>
               <span className="text-[11px] text-amber-600 font-normal">
                 Keep Stage {currentNote?.reviewStage} · Short interval [2]
@@ -490,11 +653,20 @@ export default function ReviewClient() {
               type="button"
               disabled={submitting}
               onClick={() => handleRate("remembered")}
-              className="flex-1 w-full p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-800 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50"
+              className={`flex-1 w-full p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-800 font-semibold text-center transition-all flex flex-col items-center justify-center gap-1 group shadow-sm disabled:opacity-50 ${
+                aiEvaluation?.suggestedRating === "remembered"
+                  ? "ring-2 ring-emerald-500 ring-offset-2"
+                  : ""
+              }`}
             >
               <span className="text-sm font-bold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 Remembered (Good)
+                {aiEvaluation?.suggestedRating === "remembered" && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">
+                    AI Pick
+                  </span>
+                )}
               </span>
               <span className="text-[11px] text-emerald-600 font-normal">
                 Advance to Stage {Math.min(10, (currentNote?.reviewStage || 0) + 1)} [3]
