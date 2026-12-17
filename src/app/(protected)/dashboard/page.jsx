@@ -109,7 +109,10 @@ export default function DashboardPage() {
             <span>📅 {todayStr}</span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <CheckCircle2 size={12} /> Stage 8: All Core Stages Complete
+              <CheckCircle2 size={12} />{" "}
+              {dueNotesCount > 0
+                ? `${dueNotesCount} ${dueNotesCount === 1 ? "note" : "notes"} due for review`
+                : "All caught up for today"}
             </span>
           </div>
 
@@ -245,14 +248,9 @@ export default function DashboardPage() {
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
               <BookOpen size={20} />
             </div>
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-base font-bold text-slate-900">Notes &amp; Cards</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Active
-              </span>
-            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Notes &amp; Cards</h3>
             <p className="text-xs text-slate-500 leading-relaxed mb-4">
-              Rich study notes, AWS S3 image diagrams, and flashcards.
+              Rich study notes, diagram image uploads, and active-recall flashcards.
             </p>
           </div>
           <Link
@@ -270,14 +268,9 @@ export default function DashboardPage() {
             <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4">
               <Sparkles size={20} />
             </div>
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-base font-bold text-slate-900">Spaced Review</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                Active
-              </span>
-            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Spaced Review</h3>
             <p className="text-xs text-slate-500 leading-relaxed mb-4">
-              10-stage exponential intervals to beat the forgetting curve.
+              Smart exponential review intervals to beat the forgetting curve.
             </p>
           </div>
           <Link
@@ -289,20 +282,15 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        {/* Learning Hub Card - STAGE 7 */}
+        {/* Learning Hub Card */}
         <div className="card p-5 bg-white border border-slate-200/80 flex flex-col justify-between hover:border-blue-500/40 transition-all">
           <div>
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
               <Compass size={20} />
             </div>
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-base font-bold text-slate-900">Learning Plans</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                Stage 7 Active
-              </span>
-            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Learning Plans</h3>
             <p className="text-xs text-slate-500 leading-relaxed mb-4">
-              Day-by-day study roadmaps and YouTube/web resource tracker.
+              Day-by-day study roadmaps and curated video/web resource tracker.
             </p>
           </div>
           <Link

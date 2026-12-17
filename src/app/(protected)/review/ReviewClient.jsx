@@ -168,14 +168,9 @@ export default function ReviewClient() {
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Active Recall Review
-            </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-              Stage 6
-            </span>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-1">
+            Active Recall Review
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500">
             Retain knowledge faster using spaced repetition &amp; Leitner exponential review stages.
           </p>

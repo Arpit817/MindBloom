@@ -170,16 +170,11 @@ export default function ProfileClient() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Account &amp; Storage Profile
-            </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Stage 9
-            </span>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-1">
+            Account &amp; Storage Profile
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Manage your personal profile, security credentials, and AWS S3 / MongoDB free-tier space.
+            Manage your personal profile, security credentials, and cloud workspace usage.
           </p>
         </div>
 
@@ -238,9 +233,9 @@ export default function ProfileClient() {
             <Cloud size={18} />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900">Cloud Storage &amp; Free Tier</h3>
+            <h3 className="text-base font-bold text-slate-900">Workspace Storage &amp; Usage</h3>
             <p className="text-xs text-slate-500">
-              Real-time space consumption across AWS S3 (5 GB Free) and MongoDB Atlas.
+              Real-time media storage and study library overview.
             </p>
           </div>
         </div>
@@ -252,10 +247,10 @@ export default function ProfileClient() {
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                   <HardDrive size={14} className="text-amber-500" />
-                  AWS S3 Diagram Storage
+                  Image &amp; Diagram Storage
                 </span>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
-                  5.0 GB Free Tier
+                  5.0 GB Quota
                 </span>
               </div>
 
@@ -287,10 +282,10 @@ export default function ProfileClient() {
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                   <Database size={14} className="text-emerald-600" />
-                  MongoDB Atlas
+                  Study Database
                 </span>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  M0 Sandbox
+                  Synced
                 </span>
               </div>
 
